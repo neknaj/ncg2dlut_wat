@@ -1,5 +1,30 @@
-# 対象と提供状況
+# ncg2dlut_wat 0.2.0 開発版
 
-バージョン 0.1.0 は WAT による同期更新コアと TypeScript 向け API を提供する。[利用ガイド](usage.md) に動作例を示す。
+[動作仕様 v0.1.0](https://github.com/neknaj/ncg2dlut_spec/blob/v0.1.0/README.md) に基づく。API はメモリ上のバイトアドレスを受け取る。回路の保持、実行制御、バッファ交換はホストが行う。
 
-回路の動作は [ncg2dlut_spec v0.1.0](https://github.com/neknaj/ncg2dlut_spec/blob/v0.1.0/README.md) に従う。[実装設計](architecture.md) のうち、部品変換、矩形編集、ファイル形式の処理は今後の設計案である。
+## API
+
+| ローダー | 操作 | 書き込み先 |
+|---|---|---|
+| loadRuntime(memory) | next(width, height, lut, curr, next) | next の内部セル |
+| loadLut() | composeLut、decomposeLut、extractFunction、replaceFunction、lookup、replaceOutput | 戻り値のみ |
+| loadTransform() | transformDirection、transformSignals、transformLut、composeTransform、inverseTransform | 戻り値のみ |
+| loadEdit(memory) | copyRect、transformRect、fillRect、clearRect | 指定した宛先 |
+| loadChecksum(memory) | crc64(ptr, length, previous = 0n) | 戻り値のみ |
+| loadCodec() | validSize(bytes, width, height) | 戻り値のみ |
+
+### LUT と方向
+
+方向番号は上・右・下・左の順に 0〜3。lookup の入力と replaceOutput の出力は 0〜15。各出力の論理関数は下位 16 ビットを使う。U、R、D、L は入力の真理値表で、HIGH は 0xffff、LOW は 0。composeLut で省略した方向は LOW になる。
+
+Transform の番号は 0 から順に恒等、時計回り 90・180・270 度、左右反転、上下反転、主対角線反転、副対角線反転。composeTransform(a,b) は a の後に b を適用する。
+
+### 矩形操作
+
+copyRect(src, srcStride, dst, dstStride, width, height) の先頭アドレスは 8 バイト単位に整列させる。stride はセル数で指定する。transformRect は末尾に変換番号を取る。90・270 度と対角線反転では宛先の幅と高さが入れ替わる。TypeScript 版は重複とメモリ範囲を検査し、違反時は書き込み前に RangeError を送出する。生の Wasm ではホストがこれらの前提を保証する。いずれも回路内の論理的な選択範囲はホストが検査する。
+
+clearRect(dst,stride,width,height) は範囲をゼロで埋める。fillRect は最後に bigint の LUT を指定する。
+
+### 回路ファイル
+
+validSize は草案のファイル長と寸法の整合性だけを検査する。CRC 欄のゼロ置換は呼び出し元が担当する。ファイル全体の検証は[設計案](validation.md)を参照。

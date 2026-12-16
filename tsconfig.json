@@ -7,5 +7,5 @@
     "outDir": "dist",
     "noEmitOnError": true
   },
-  "include": ["src/index.ts"]
+  "include": ["bindings/ts"]
 }

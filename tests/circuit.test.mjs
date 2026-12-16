@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createRuntime } from "./dist/index.js";
+import { createCircuit } from "../examples/circuit.ts";
 
-const runtime = await createRuntime();
-
-test("all input combinations, held inputs and reset", () => {
-  const c = runtime.createCircuit(1, 1);
+test("all input combinations, held inputs and reset", async () => {
+  const c = await createCircuit(1, 1);
   const sides = ["up", "right", "down", "left"];
   c.setLut(1, 1, 0xfedcba9876543210n);
   for (let mask = 0; mask < 16; mask++) {
@@ -21,8 +19,8 @@ test("all input combinations, held inputs and reset", () => {
   assert.equal(c.getLut(1, 1), 0xfedcba9876543210n);
 });
 
-test("one column per tick on a rectangular circuit", () => {
-  const c = runtime.createCircuit(3, 2);
+test("one column per tick on a rectangular circuit", async () => {
+  const c = await createCircuit(3, 2);
   for (let x = 1; x <= 3; x++) c.setLut(x, 2, 0x2222222200000000n);
   c.setInput("left", 2, true);
   c.step();
@@ -36,10 +34,10 @@ test("one column per tick on a rectangular circuit", () => {
   assert.equal(c.getOutput("right", 2), false);
 });
 
-test("reject invalid arguments", () => {
-  const c = runtime.createCircuit(1, 1);
-  assert.throws(() => runtime.createCircuit(0, 1), RangeError);
-  assert.throws(() => runtime.createCircuit(65536, 65536), RangeError);
+test("reject invalid arguments", async () => {
+  const c = await createCircuit(1, 1);
+  await assert.rejects(createCircuit(0, 1), RangeError);
+  await assert.rejects(createCircuit(65536, 65536), RangeError);
   assert.throws(() => c.setLut(1, 1, 1n << 64n), RangeError);
   assert.throws(() => c.setInput("left", 2, true), RangeError);
   assert.throws(() => c.stepN(-1), RangeError);

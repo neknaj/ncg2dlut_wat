@@ -19,7 +19,7 @@
     (i64.extend_i32_u (local.get $bits)))
 
   ;; The host supplies positive dimensions and three disjoint buffers.
-  (func (export "step") (param $width i32) (param $height i32)
+  (func (export "next") (export "step") (param $width i32) (param $height i32)
       (param $lut i32) (param $curr i32) (param $next i32)
     (local $stride i32) (local $index i32) (local $remaining i32)
     (local.set $stride (i32.add (local.get $width) (i32.const 2)))

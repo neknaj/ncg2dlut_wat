@@ -1,6 +1,6 @@
 {
   "name": "@neknaj/ncg2dlut-wat",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "WebAssembly runtime for ncg2dlut circuits",
   "license": "MIT",
   "repository": "github:neknaj/ncg2dlut_wat",
@@ -10,16 +10,17 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./runtime.wasm": "./dist/runtime.wasm"
+    "./*.wasm": "./dist/*.wasm"
   },
   "types": "./dist/index.d.ts",
   "files": [
     "dist",
-    "src/runtime.wat"
+    "src/*.wat",
+    "examples"
   ],
   "scripts": {
     "build": "node build.mjs && tsc",
-    "test": "npm run build && node --test test.mjs",
+    "test": "npm run build && tsc -p examples && node --test tests/*.test.mjs",
     "prepack": "npm run build"
   },
   "publishConfig": {

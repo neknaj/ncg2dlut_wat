@@ -1,4 +1,4 @@
 node_modules/
 dist/
 *.tgz
-/src/bytes.ts
+/bindings/ts/generated/
