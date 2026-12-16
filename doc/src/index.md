@@ -1,4 +1,6 @@
-# ncg2dlut_wat 0.2.0 開発版
+# ncg2dlut_wat 0.2.0
+
+[機能から実装を探す](features.md) · [TypeScript の使用例](usage.md) · [npm パッケージ](https://www.npmjs.com/package/@neknaj/ncg2dlut-wat/v/0.2.0)
 
 [動作仕様 v0.1.0](https://github.com/neknaj/ncg2dlut_spec/blob/v0.1.0/README.md) に基づく。API はメモリ上のバイトアドレスを受け取る。回路の保持、実行制御、バッファ交換はホストが行う。
 

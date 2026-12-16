@@ -4,6 +4,7 @@
 
 # 利用ガイド
 
+- [機能から実装を探す](features.md)
 - [TypeScript から回路を実行する](usage.md)
 
 # 実装設計
