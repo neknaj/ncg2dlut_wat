@@ -10,4 +10,4 @@
 # 実装設計
 
 - [モジュールとメモリ配置](architecture.md)
-- [回路ファイルの検査案](validation.md)
+- [回路ファイルの検査](validation.md)

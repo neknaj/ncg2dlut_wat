@@ -16,7 +16,7 @@ async function compile(name, source) {
   await writeFile("bindings/ts/generated/" + name + ".ts", code);
 }
 
-for (const name of ["runtime", "lut", "transform", "edit", "checksum", "codec"]) {
+for (const name of ["runtime", "lut", "transform", "edit", "checksum", "codec", "binary"]) {
   const source = await readFile("src/" + name + ".wat", "utf8");
   await compile(name, source);
   if (source.includes("(memory 1)")) {

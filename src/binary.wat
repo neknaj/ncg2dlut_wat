@@ -1,0 +1,48 @@
+(module
+  (import "env" "memory" (memory 1))
+  (import "codec" "valid_size" (func $size (param i64 i64 i64) (result i32)))
+  (import "checksum" "crc64_update" (func $crc (param i64 i32 i32) (result i64)))
+
+  ;; The caller supplies an exclusive file buffer starting at address zero.
+  (func $fits (param $n i32) (result i32)
+    (i32.and (i32.ge_u (local.get $n) (i32.const 64))
+      (i64.le_u (i64.extend_i32_u (local.get $n))
+        (i64.shl (i64.extend_i32_u (memory.size)) (i64.const 16)))))
+
+  ;; Both supported versions have major=0 and minor=1. Ignore patch.
+  (func $supported (param $v i32) (result i32)
+    (i32.eq (i32.shr_u (local.get $v) (i32.const 12)) (i32.const 1)))
+
+  (func (export "seal") (param $n i32) (param $w i64) (param $h i64) (result i32)
+    (if (i32.eqz (i32.and (call $fits (local.get $n))
+        (call $size (i64.extend_i32_u (local.get $n)) (local.get $w) (local.get $h))))
+      (then (return (i32.const 1))))
+    (memory.fill (i32.const 0) (i32.const 0) (i32.const 64))
+    (i64.store (i32.const 0) (i64.const 0x54554c443247434e))
+    (i32.store (i32.const 8) (i32.const 0x1000))
+    (i32.store (i32.const 12) (i32.const 0x1000))
+    (i64.store (i32.const 16) (local.get $w))
+    (i64.store (i32.const 24) (local.get $h))
+    (i32.store (i32.const 40) (i32.const 64))
+    (i64.store (i32.const 32) (call $crc (i64.const 0) (i32.const 0) (local.get $n)))
+    (i32.const 0))
+
+  (func (export "validate") (param $n i32) (result i32)
+    (local $r i64)
+    (if (i32.eqz (call $fits (local.get $n))) (then (return (i32.const 1))))
+    (if (i64.ne (i64.load (i32.const 0)) (i64.const 0x54554c443247434e))
+      (then (return (i32.const 2))))
+    (if (i32.eqz (call $supported (i32.load (i32.const 8)))) (then (return (i32.const 3))))
+    (if (i32.or (i64.ne (i64.load (i32.const 40)) (i64.const 64))
+                (i64.ne (i64.or (i64.load (i32.const 48)) (i64.load (i32.const 56))) (i64.const 0)))
+      (then (return (i32.const 4))))
+    (if (i32.eqz (call $size (i64.extend_i32_u (local.get $n))
+          (i64.load (i32.const 16)) (i64.load (i32.const 24))))
+      (then (return (i32.const 1))))
+    ;; Feed eight validated reserved bytes in place of the checksum.
+    (local.set $r (call $crc (i64.const 0) (i32.const 0) (i32.const 32)))
+    (local.set $r (call $crc (local.get $r) (i32.const 48) (i32.const 8)))
+    (local.set $r (call $crc (local.get $r) (i32.const 40) (i32.sub (local.get $n) (i32.const 40))))
+    (if (i64.ne (local.get $r) (i64.load (i32.const 32))) (then (return (i32.const 5))))
+    (if (i32.eqz (call $supported (i32.load (i32.const 12)))) (then (return (i32.const 6))))
+    (i32.const 0)))

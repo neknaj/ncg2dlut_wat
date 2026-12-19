@@ -1,5 +1,64 @@
 import { shared } from "./runtime.js";
 
+export interface Design {
+  width: number;
+  height: number;
+  luts: bigint[];
+}
+
+/** Uses the first 64 + 8 * width * height bytes of memory as exclusive scratch. */
+export async function loadBinary(memory: WebAssembly.Memory) {
+  const useShared = shared(memory);
+  const [binary, checksum, codec] = await Promise.all([
+    useShared ? import("./generated/binary.shared.js") : import("./generated/binary.js"),
+    useShared ? import("./generated/checksum.shared.js") : import("./generated/checksum.js"),
+    import("./generated/codec.js"),
+  ]);
+  const crc = await WebAssembly.instantiate(checksum.default, { env: { memory } });
+  const size = await WebAssembly.instantiate(codec.default);
+  const { instance } = await WebAssembly.instantiate(binary.default, {
+    env: { memory }, checksum: crc.instance.exports, codec: size.instance.exports,
+  });
+  const seal = instance.exports.seal as (n: number, w: bigint, h: bigint) => number;
+  const validate = instance.exports.validate as (n: number) => number;
+  const errors = ["", "Invalid size", "Invalid magic", "Unsupported file format",
+    "Invalid header", "CRC mismatch", "Unsupported circuit specification"];
+  function scratch(n: number) {
+    if (n < 64 || n > memory.buffer.byteLength || n > 0xffffffff)
+      throw new RangeError("Invalid size or insufficient scratch memory");
+    return new Uint8Array(memory.buffer, 0, n);
+  }
+  return {
+    encode({ width, height, luts }: Design): Uint8Array<ArrayBuffer> {
+      if (![width, height].every(n => Number.isSafeInteger(n) && n > 0) || width * height !== luts.length)
+        throw new RangeError("Invalid dimensions");
+      const buf = scratch(64 + 8 * luts.length);
+      const view = new DataView(buf.buffer);
+      for (let i = 0; i < luts.length; i++) {
+        const value = luts[i];
+        if (typeof value !== "bigint" || BigInt.asUintN(64, value) !== value)
+          throw new RangeError("Invalid LUT");
+        view.setBigUint64(64 + 8 * i, value, true);
+      }
+      const status = seal(buf.length, BigInt(width), BigInt(height));
+      if (status) throw new RangeError(errors[status]);
+      return buf.slice();
+    },
+    decode(bytes: Uint8Array): Design {
+      const buf = scratch(bytes.length);
+      buf.set(bytes);
+      const status = validate(buf.length);
+      if (status) throw new RangeError(errors[status]);
+      const view = new DataView(buf.buffer);
+      return {
+        width: Number(view.getBigUint64(16, true)),
+        height: Number(view.getBigUint64(24, true)),
+        luts: Array.from({ length: (buf.length - 64) / 8 }, (_, i) => view.getBigUint64(64 + 8 * i, true)),
+      };
+    },
+  };
+}
+
 export async function loadChecksum(memory: WebAssembly.Memory) {
   const bytes = shared(memory)
     ? await import("./generated/checksum.shared.js")

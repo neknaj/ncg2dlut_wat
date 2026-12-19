@@ -22,6 +22,6 @@
 - **連続実行と境界入出力**　[examples/circuit.ts](https://github.com/neknaj/ncg2dlut_wat/blob/e52403d26c1182b75184ea3ea31d0bdf4971327a/examples/circuit.ts) はメモリ配置、境界入力の保持、出力の読み取り、バッファ交換、リセットを扱う。共有メモリでは呼び出し側が Worker 間の更新順序を決める。
 - **セル編集**　`replaceFunction` は指定した出力方向について16通りの入力すべてを更新する。`replaceOutput` は特定の入力について4方向の出力をまとめて更新する。どちらも戻り値を呼び出し側でセルに書き戻す。
 - **切り取りと貼り付け**　[examples/clipboard.ts](https://github.com/neknaj/ncg2dlut_wat/blob/e52403d26c1182b75184ea3ea31d0bdf4971327a/examples/clipboard.ts) のように、別領域へのコピーと元の矩形の消去を組み合わせる。回転して貼る場合は `transformRect` を使う。コピー元と宛先が重なる場合は一時領域を挟む。
-- **ファイルの保存と読み込み**　0.2.0 が提供するのはサイズ検査と CRC 計算まで。ヘッダの読み書き、版の確認、CRC の照合、ファイル入出力は呼び出し側で行う。[検査案](validation.md) に処理の順序を示す。
+- **ファイルの保存と読み込み**　公開版 0.2.0 はサイズ検査と CRC 計算を提供する。開発版の loadBinary は bindings/ts/codec.ts と src/binary.wat でヘッダの読み書き、版の確認、CRC の照合を行う。ファイル入出力は呼び出し側で行う。[検査](validation.md) に処理の順序を示す。
 
 引数の単位と書き込み範囲は [API 一覧](index.md)、Wasm の直接呼び出しは [モジュールとメモリ配置](architecture.md) を参照。

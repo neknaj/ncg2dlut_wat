@@ -29,4 +29,15 @@ clearRect(dst,stride,width,height) は範囲をゼロで埋める。fillRect は
 
 ### 回路ファイル
 
-validSize は草案のファイル長と寸法の整合性だけを検査する。CRC 欄のゼロ置換は呼び出し元が担当する。ファイル全体の検証は[設計案](validation.md)を参照。
+公開版 0.2.0 の validSize はファイル長と寸法の整合性だけを検査する。
+
+開発版の `loadBinary(memory)` は形式 0.1.0 の読み書きに対応する。先頭からファイル長分のメモリを作業用に上書きするため、回路の実行用とは別のメモリを渡す。1 ページで最大 8184 セルを扱える。共有メモリの排他制御は呼び出し側が行う。
+
+```ts
+import { loadBinary } from "@neknaj/ncg2dlut-wat";
+const binary = await loadBinary(new WebAssembly.Memory({ initial: 1 }));
+const bytes = binary.encode({ width: 1, height: 1, luts: [0n] });
+const design = binary.decode(bytes);
+```
+
+戻り値は作業用メモリと独立している。検査や容量の制約に違反すると RangeError を送出する。詳細は[ファイルの検査](validation.md)を参照。
