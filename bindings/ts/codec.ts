@@ -24,11 +24,29 @@ export async function loadBinary(memory: WebAssembly.Memory) {
   const errors = ["", "Invalid size", "Invalid magic", "Unsupported file format",
     "Invalid header", "CRC mismatch", "Unsupported circuit specification"];
   function scratch(n: number) {
-    if (n < 64 || n > memory.buffer.byteLength || n > 0xffffffff)
+    if (!Number.isSafeInteger(n) || n < 64 || n > memory.buffer.byteLength || n > 0xffffffff)
       throw new RangeError("Invalid size or insufficient scratch memory");
     return new Uint8Array(memory.buffer, 0, n);
   }
+  // The caller owns [0, n). Use the same WAT codec for memory-backed boards.
+  function validateInPlace(n: number) {
+    scratch(n);
+    const status = validate(n);
+    if (status) throw new RangeError(errors[status]);
+    const view = new DataView(memory.buffer);
+    return {width: Number(view.getBigUint64(16, true)), height: Number(view.getBigUint64(24, true))};
+  }
+  function sealInPlace(width: number, height: number) {
+    if (![width, height].every(n => Number.isSafeInteger(n) && n > 0))
+      throw new RangeError("Invalid dimensions");
+    const buf = scratch(64 + 8 * width * height);
+    const status = seal(buf.length, BigInt(width), BigInt(height));
+    if (status) throw new RangeError(errors[status]);
+    return buf;
+  }
   return {
+    validateInPlace,
+    sealInPlace,
     encode({ width, height, luts }: Design): Uint8Array<ArrayBuffer> {
       if (![width, height].every(n => Number.isSafeInteger(n) && n > 0) || width * height !== luts.length)
         throw new RangeError("Invalid dimensions");
@@ -40,19 +58,15 @@ export async function loadBinary(memory: WebAssembly.Memory) {
           throw new RangeError("Invalid LUT");
         view.setBigUint64(64 + 8 * i, value, true);
       }
-      const status = seal(buf.length, BigInt(width), BigInt(height));
-      if (status) throw new RangeError(errors[status]);
-      return buf.slice();
+      return sealInPlace(width, height).slice();
     },
     decode(bytes: Uint8Array): Design {
       const buf = scratch(bytes.length);
       buf.set(bytes);
-      const status = validate(buf.length);
-      if (status) throw new RangeError(errors[status]);
+      const dimensions = validateInPlace(buf.length);
       const view = new DataView(buf.buffer);
       return {
-        width: Number(view.getBigUint64(16, true)),
-        height: Number(view.getBigUint64(24, true)),
+        ...dimensions,
         luts: Array.from({ length: (buf.length - 64) / 8 }, (_, i) => view.getBigUint64(64 + 8 * i, true)),
       };
     },

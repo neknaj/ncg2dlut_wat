@@ -1,6 +1,18 @@
 (module
   (import "env" "memory" (memory 1))
 
+  ;; Store one byte per LUT for the overview and return the nonempty count.
+  (func (export "index_luts") (param $lut i32) (param $dest i32) (param $n i32) (result i32)
+    (local $count i32) (local $used i32)
+    (loop $scan
+      (local.set $used (i64.ne (i64.load (local.get $lut)) (i64.const 0)))
+      (i32.store8 (local.get $dest) (local.get $used))
+      (local.set $count (i32.add (local.get $count) (local.get $used)))
+      (local.set $lut (i32.add (local.get $lut) (i32.const 8)))
+      (local.set $dest (i32.add (local.get $dest) (i32.const 1)))
+      (br_if $scan (local.tee $n (i32.sub (local.get $n) (i32.const 1)))))
+    (local.get $count))
+
   ;; Read the facing bit from a neighbor, then place it in the input nibble.
   (func $input (param $p i32) (param $stride i32) (result i64)
     (local $bits i32)

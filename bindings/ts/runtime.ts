@@ -1,4 +1,5 @@
 export interface Runtime {
+  indexLuts(luts: number, dest: number, count: number): number;
   next(width: number, height: number, luts: number, current: number, next: number): void;
 }
 
@@ -12,7 +13,17 @@ export async function loadRuntime(memory: WebAssembly.Memory): Promise<Runtime> 
     : await import("./generated/runtime.js");
   const { instance } = await WebAssembly.instantiate(bytes.default, { env: { memory } });
   const step = instance.exports.next as Runtime["next"];
+  const index = instance.exports.index_luts as Runtime["indexLuts"];
   return {
+    indexLuts(luts, dest, count) {
+      const limit = memory.buffer.byteLength;
+      if (![luts, dest, count].every(Number.isSafeInteger) || luts < 0 || dest < 0 || count < 1 ||
+          luts + 8 * count > limit || dest + count > limit ||
+          (luts < dest + count && dest < luts + 8 * count)) {
+        throw new RangeError("Invalid LUT index buffers");
+      }
+      return index(luts, dest, count);
+    },
     next(width, height, luts, current, next) {
       const limit = memory.buffer.byteLength;
       const size = (width + 2) * (height + 2);
