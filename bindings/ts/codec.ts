@@ -6,12 +6,22 @@ export interface Design {
   luts: bigint[];
 }
 
+// The table uses a private second memory. Keep the single-memory module
+// available to hosts that only support the original Wasm memory model.
+async function checksumBytes(useShared: boolean) {
+  const table = useShared
+    ? await import("./generated/checksum-table.shared.js")
+    : await import("./generated/checksum-table.js");
+  if (WebAssembly.validate(table.default)) return table;
+  return useShared ? import("./generated/checksum.shared.js") : import("./generated/checksum.js");
+}
+
 /** Uses the first 64 + 8 * width * height bytes of memory as exclusive scratch. */
 export async function loadBinary(memory: WebAssembly.Memory) {
   const useShared = shared(memory);
   const [binary, checksum, codec] = await Promise.all([
     useShared ? import("./generated/binary.shared.js") : import("./generated/binary.js"),
-    useShared ? import("./generated/checksum.shared.js") : import("./generated/checksum.js"),
+    checksumBytes(useShared),
     import("./generated/codec.js"),
   ]);
   const crc = await WebAssembly.instantiate(checksum.default, { env: { memory } });
@@ -74,9 +84,7 @@ export async function loadBinary(memory: WebAssembly.Memory) {
 }
 
 export async function loadChecksum(memory: WebAssembly.Memory) {
-  const bytes = shared(memory)
-    ? await import("./generated/checksum.shared.js")
-    : await import("./generated/checksum.js");
+  const bytes = await checksumBytes(shared(memory));
   const { instance } = await WebAssembly.instantiate(bytes.default, { env: { memory } });
   const update = instance.exports.crc64_update as (previous: bigint, ptr: number, length: number) => bigint;
   return {

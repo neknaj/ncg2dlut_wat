@@ -8,10 +8,12 @@
 | lut | 真理値表の構築・分解と行編集 |
 | transform | 方向・信号・真理値表の回転と反転 |
 | edit | LUT 配列の矩形コピー、塗りつぶし、変換 |
-| checksum | CRC-64/ECMA-182 |
+| checksum | CRC-64/ECMA-182 のビット単位の計算 |
+| checksum-table | CRC-64/ECMA-182 の8バイト単位の計算（開発版） |
 | codec | ファイルサイズと寸法の整合性検査 |
+| binary | ヘッダーの読み書きと CRC の照合（開発版） |
 
-runtime、edit、checksum は同一のソースから通常版と共有版を生成する。共有版では最大 65536 ページの共有メモリをインポートする。edit は transform の transform_lut をインポートする。
+runtime、edit、checksum、checksum-table、binary は各モジュールの WAT から通常版と共有版を生成する。共有版では最大 65,536 ページの共有メモリをインポートする。edit は transform の transform_lut をインポートする。
 
 ## runtime.wasm の呼び出し規約
 

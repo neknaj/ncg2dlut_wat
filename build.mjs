@@ -6,7 +6,7 @@ await mkdir("dist", { recursive: true });
 await mkdir("bindings/ts/generated", { recursive: true });
 
 async function compile(name, source) {
-  const module = compiler.parseWat(name, source, { threads: true });
+  const module = compiler.parseWat(name, source, { threads: true, multi_memory: true });
   module.resolveNames();
   const { buffer } = module.toBinary({});
   module.destroy();
@@ -16,7 +16,7 @@ async function compile(name, source) {
   await writeFile("bindings/ts/generated/" + name + ".ts", code);
 }
 
-for (const name of ["runtime", "lut", "transform", "edit", "checksum", "codec", "binary"]) {
+for (const name of ["runtime", "lut", "transform", "edit", "checksum", "checksum-table", "codec", "binary"]) {
   const source = await readFile("src/" + name + ".wat", "utf8");
   await compile(name, source);
   if (source.includes("(memory 1)")) {
