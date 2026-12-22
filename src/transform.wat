@@ -18,17 +18,34 @@
       (br_if $directions (i32.lt_u (local.get $dir) (i32.const 4))))
     (local.get $result))
 
+  ;; Swap each bit in mask with its partner d positions higher.
+  (func $exchange (param $x i64) (param $mask i64) (param $d i64) (result i64)
+    (local $diff i64)
+    (local.set $diff (i64.and (local.get $mask)
+      (i64.xor (local.get $x) (i64.shr_u (local.get $x) (local.get $d)))))
+    (i64.xor (i64.xor (local.get $x) (local.get $diff))
+      (i64.shl (local.get $diff) (local.get $d))))
+
+  ;; A direction swap a < b permutes input rows and output columns.
+  ;; Row mask: all nibbles with input a HIGH and b LOW, d = 4*(2^b-2^a).
+  ;; Column mask: output a in each nibble, d = b-a.
   (func (export "transform_lut") (param $lut i64) (param $t i32) (result i64)
-    (local $row i32) (local $output i32) (local $shift i32) (local $result i64)
-    (loop $rows
-      (local.set $output (call $signals (i32.wrap_i64 (local.get $lut)) (local.get $t)))
-      (local.set $shift (i32.mul (call $signals (local.get $row) (local.get $t)) (i32.const 4)))
-      (local.set $result (i64.or (local.get $result)
-        (i64.shl (i64.extend_i32_u (local.get $output)) (i64.extend_i32_u (local.get $shift)))))
-      (local.set $lut (i64.shr_u (local.get $lut) (i64.const 4)))
-      (local.set $row (i32.add (local.get $row) (i32.const 1)))
-      (br_if $rows (i32.lt_u (local.get $row) (i32.const 16))))
-    (local.get $result))
+    (local $mask i32)
+    (if (i64.eqz (local.get $lut)) (then (return (i64.const 0))))
+    (local.set $mask (i32.shl (i32.const 1) (local.get $t)))
+    ;; Flip source axes, then transpose, in the same order as transform_rect.
+    (if (i32.and (local.get $mask) (i32.const 0x9c)) (then ;; right <-> left
+      (local.set $lut (call $exchange (local.get $lut) (i64.const 0x00000000ff00ff00) (i64.const 24)))
+      (local.set $lut (call $exchange (local.get $lut) (i64.const 0x2222222222222222) (i64.const 2)))))
+    (if (i32.and (local.get $mask) (i32.const 0xa6)) (then ;; up <-> down
+      (local.set $lut (call $exchange (local.get $lut) (i64.const 0x0000f0f00000f0f0) (i64.const 12)))
+      (local.set $lut (call $exchange (local.get $lut) (i64.const 0x1111111111111111) (i64.const 2)))))
+    (if (i32.and (local.get $mask) (i32.const 0xca)) (then ;; up <-> left, right <-> down
+      (local.set $lut (call $exchange (local.get $lut) (i64.const 0x00000000f0f0f0f0) (i64.const 28)))
+      (local.set $lut (call $exchange (local.get $lut) (i64.const 0x1111111111111111) (i64.const 3)))
+      (local.set $lut (call $exchange (local.get $lut) (i64.const 0x0000ff000000ff00) (i64.const 8)))
+      (local.set $lut (call $exchange (local.get $lut) (i64.const 0x2222222222222222) (i64.const 1)))))
+    (local.get $lut))
 
   (func (export "inverse_transform") (param $t i32) (result i32)
     (select (i32.sub (i32.const 4) (local.get $t)) (local.get $t)

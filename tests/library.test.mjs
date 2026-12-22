@@ -18,6 +18,19 @@ test("all signed and unsigned bit positions round-trip", () => {
   }
 });
 
+test("every LUT bit follows its input row and its output direction", () => {
+  for (const t of Object.values(Transform)) {
+    for (let bit = 0; bit < 64; bit++) {
+      const row = transform.transformSignals(bit >> 2, t);
+      const dir = transform.transformDirection(bit & 3, t);
+      const expected = 1n << BigInt(row * 4 + dir);
+      const input = 1n << BigInt(bit);
+      assert.equal(transform.transformLut(input, t), expected);
+      assert.equal(transform.transformLut(BigInt.asUintN(64, ~input), t), BigInt.asUintN(64, ~expected));
+    }
+  }
+});
+
 test("all eight symmetries commute with lookup and compose in order", () => {
   for (const t of Object.values(Transform)) {
     const rotated = transform.transformLut(asymmetric, t);
